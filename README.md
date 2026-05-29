@@ -23,13 +23,33 @@ pip install -e .
 
 ## Configure
 
-The server reads credentials from environment variables at startup:
+The server reads its config from environment variables and a token store on
+disk. AppFlowy access tokens (Gotrue JWTs) expire after ~2 hours, so the
+server caches a `refresh_token` and uses it to mint fresh access tokens
+automatically — sign in once and forget about it.
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `APPFLOWY_ACCESS_TOKEN` | yes | — | Bearer token for the AppFlowy API. |
 | `APPFLOWY_BASE_URL` | no | `https://beta.appflowy.cloud` | Base URL of your AppFlowy instance. |
 | `APPFLOWY_WORKSPACE_ID` | no | — | Default workspace UUID. Tools that take `workspace_id` fall back to this when omitted. |
+| `APPFLOWY_TOKEN_STORE` | no | `~/.config/appflowy_mcp/tokens.json` | Path to the local token cache. |
+| `APPFLOWY_ACCESS_TOKEN` | no | — | Fallback access token (used if the store has none). |
+| `APPFLOWY_REFRESH_TOKEN` | no | — | Fallback refresh token (used if the store has none). |
+
+### Sign in (one-time)
+
+Bootstrap the token store by running the `login` subcommand. It hits Gotrue's
+password grant and writes both tokens to the store.
+
+```bash
+appflowy-mcp login                       # prompts for email and password
+appflowy-mcp login --email you@example.com --password '...'
+# or feed credentials via env: APPFLOWY_EMAIL / APPFLOWY_PASSWORD
+```
+
+After this, the MCP server reads tokens from the store, refreshes them on
+401, and writes the rotated tokens back. The access token in env (if any) is
+ignored once the store exists.
 
 ## Run
 
@@ -50,7 +70,7 @@ client (Claude Desktop, Claude Code, etc.) rather than run directly.
     "appflowy": {
       "command": "appflowy-mcp",
       "env": {
-        "APPFLOWY_ACCESS_TOKEN": "...",
+        "APPFLOWY_BASE_URL": "https://your-appflowy.example",
         "APPFLOWY_WORKSPACE_ID": "..."
       }
     }
